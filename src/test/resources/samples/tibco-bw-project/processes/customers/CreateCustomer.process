@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    TIBCO BusinessWorks 5.x Process Definition
+    Operation : POST /customers
+    Body      : CreateCustomerRequest
+    Returns   : Customer (201), ErrorResponse (400, 409, 500)
+-->
+<pd:ProcessDefinition
+        xmlns:pd="http://xmlns.tibco.com/bw/process/2003"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:ns0="http://example.com/customer/types"
+        xmlns:ns1="http://example.com/common/types">
+
+    <pd:name>processes/customers/CreateCustomer</pd:name>
+    <pd:startName>HTTP Receive</pd:startName>
+    <pd:returnBindings/>
+
+    <!-- =========================================================== -->
+    <!-- Activity 1: HTTP Event Source                                  -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>HTTP Receive</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPEventSource</pd:type>
+        <pd:inputBindings/>
+        <config>
+            <HttpEventSource>
+                <resourceMethod>POST</resourceMethod>
+                <resourcePath>/customers</resourcePath>
+                <outputStyle>Message</outputStyle>
+                <requestSchemaType>Schema</requestSchemaType>
+                <responseSchemaType>Schema</responseSchemaType>
+                <service>CustomerService</service>
+                <operationName>createCustomer</operationName>
+            </HttpEventSource>
+        </config>
+        <!-- Request body schema -->
+        <pd:inputSchema>
+            <xsd:element name="EventSourceInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="Headers">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="Authorization"  type="xsd:string" minOccurs="0"/>
+                                    <xsd:element name="Content-Type"   type="xsd:string" minOccurs="0"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                        <xsd:element name="Body">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element ref="ns0:CreateCustomerRequest"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:inputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 2: Validate request                                   -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Validate Request</pd:name>
+        <pd:type>com.tibco.pe.core.CallProcessActivity</pd:type>
+        <config>
+            <processName>processes/common/ValidateCustomerRequest</processName>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 3: Check for duplicate email                          -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Check Duplicate Email</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCQueryActivity</pd:type>
+        <config>
+            <JDBCQuery>
+                <statement>SELECT COUNT(*) AS cnt FROM customers WHERE email = ?</statement>
+            </JDBCQuery>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 4: Insert customer                                    -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Insert Customer</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCUpdateActivity</pd:type>
+        <config>
+            <JDBCUpdate>
+                <statement>INSERT INTO customers (customer_id, first_name, last_name, email, status, tier, created_at, updated_at) VALUES (UUID(), ?, ?, ?, 'ACTIVE', ?, NOW(), NOW())</statement>
+            </JDBCUpdate>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 5: HTTP Reply — 201 Created                          -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 201 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>201</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns0:Customer"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 6: HTTP Reply — 400 Bad Request                      -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 400 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>400</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 7: HTTP Reply — 409 Conflict (duplicate email)        -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 409 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>409</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Transitions                                                    -->
+    <!-- =========================================================== -->
+    <pd:transition>
+        <pd:from>HTTP Receive</pd:from>
+        <pd:to>Validate Request</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Request</pd:from>
+        <pd:to>Check Duplicate Email</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Validate-Request/isValid = "true"</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Request</pd:from>
+        <pd:to>Send 400 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Check Duplicate Email</pd:from>
+        <pd:to>Insert Customer</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Check-Duplicate-Email/resultSet/row[1]/cnt = "0"</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Check Duplicate Email</pd:from>
+        <pd:to>Send 409 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Insert Customer</pd:from>
+        <pd:to>Send 201 Response</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+
+</pd:ProcessDefinition>

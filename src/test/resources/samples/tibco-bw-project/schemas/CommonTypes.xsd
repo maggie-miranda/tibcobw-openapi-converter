@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://example.com/common/types"
+           targetNamespace="http://example.com/common/types"
+           elementFormDefault="qualified">
+
+    <!-- =========================================================== -->
+    <!-- Shared / reusable types used across multiple services        -->
+    <!-- =========================================================== -->
+
+    <!-- UUID pattern-restricted string -->
+    <xs:simpleType name="UUID">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- Sort direction for list/search operations -->
+    <xs:simpleType name="SortDirection">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="ASC"/>
+            <xs:enumeration value="DESC"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- Physical address -->
+    <xs:complexType name="Address">
+        <xs:sequence>
+            <xs:element name="street1"    type="xs:string"/>
+            <xs:element name="street2"    type="xs:string"  minOccurs="0"/>
+            <xs:element name="city"       type="xs:string"/>
+            <xs:element name="state"      type="xs:string"/>
+            <xs:element name="postalCode" type="xs:string"/>
+            <xs:element name="country"    type="xs:string"  default="US"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Pagination inputs (query parameters) -->
+    <xs:complexType name="PaginationRequest">
+        <xs:sequence>
+            <xs:element name="page"          type="xs:int"            minOccurs="0" default="1"/>
+            <xs:element name="pageSize"      type="xs:int"            minOccurs="0" default="20"/>
+            <xs:element name="sortBy"        type="xs:string"         minOccurs="0"/>
+            <xs:element name="sortDirection" type="tns:SortDirection" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Pagination metadata returned on list responses -->
+    <xs:complexType name="PaginationResponse">
+        <xs:sequence>
+            <xs:element name="page"        type="xs:int"/>
+            <xs:element name="pageSize"    type="xs:int"/>
+            <xs:element name="totalItems"  type="xs:long"/>
+            <xs:element name="totalPages"  type="xs:int"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Single field-level validation error -->
+    <xs:complexType name="FieldError">
+        <xs:sequence>
+            <xs:element name="field"   type="xs:string"/>
+            <xs:element name="message" type="xs:string"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Standard error envelope (400 / 404 / 409 / 500 responses) -->
+    <xs:complexType name="ErrorResponse">
+        <xs:sequence>
+            <xs:element name="code"      type="xs:string"/>
+            <xs:element name="message"   type="xs:string"/>
+            <xs:element name="details"   type="xs:string"  minOccurs="0"/>
+            <xs:element name="timestamp" type="xs:dateTime"/>
+            <xs:element name="errors" minOccurs="0">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="error" type="tns:FieldError"
+                                    minOccurs="0" maxOccurs="unbounded"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Global element declarations -->
+    <xs:element name="ErrorResponse" type="tns:ErrorResponse"/>
+
+</xs:schema>

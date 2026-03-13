@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    TIBCO BusinessWorks 5.x Process Definition
+    Operation : POST /orders
+    Body      : CreateOrderRequest
+    Returns   : Order (201), ErrorResponse (400, 404, 500)
+-->
+<pd:ProcessDefinition
+        xmlns:pd="http://xmlns.tibco.com/bw/process/2003"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:ns0="http://example.com/order/types"
+        xmlns:ns1="http://example.com/common/types">
+
+    <pd:name>processes/orders/CreateOrder</pd:name>
+    <pd:startName>HTTP Receive</pd:startName>
+    <pd:returnBindings/>
+
+    <!-- =========================================================== -->
+    <!-- Activity 1: HTTP Event Source                                  -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>HTTP Receive</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPEventSource</pd:type>
+        <pd:inputBindings/>
+        <config>
+            <HttpEventSource>
+                <resourceMethod>POST</resourceMethod>
+                <resourcePath>/orders</resourcePath>
+                <outputStyle>Message</outputStyle>
+                <requestSchemaType>Schema</requestSchemaType>
+                <responseSchemaType>Schema</responseSchemaType>
+                <service>OrderService</service>
+                <operationName>createOrder</operationName>
+            </HttpEventSource>
+        </config>
+        <pd:inputSchema>
+            <xsd:element name="EventSourceInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="Headers">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="Authorization" type="xsd:string" minOccurs="0"/>
+                                    <xsd:element name="Content-Type"  type="xsd:string" minOccurs="0"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                        <xsd:element name="Body">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element ref="ns0:CreateOrderRequest"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:inputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 2: Verify customer exists                             -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Verify Customer</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCQueryActivity</pd:type>
+        <config>
+            <JDBCQuery>
+                <statement>SELECT customer_id, status FROM customers WHERE customer_id = ?</statement>
+            </JDBCQuery>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 3: Validate order items / pricing                     -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Validate Order Items</pd:name>
+        <pd:type>com.tibco.pe.core.CallProcessActivity</pd:type>
+        <config>
+            <processName>processes/common/ValidateOrderItems</processName>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 4: Insert order and items (transactional)             -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Insert Order</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCUpdateActivity</pd:type>
+        <config>
+            <JDBCUpdate>
+                <statement>INSERT INTO orders (order_id, order_number, customer_id, status, subtotal, tax_amount, shipping_amount, total_amount, currency, payment_method, created_at, updated_at) VALUES (UUID(), ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, NOW(), NOW())</statement>
+            </JDBCUpdate>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 5: Publish order created event                        -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Publish Order Event</pd:name>
+        <pd:type>com.tibco.plugin.jms.JMSTopicPublisher</pd:type>
+        <config>
+            <JMSTopicPublisher>
+                <destination>orders.created</destination>
+            </JMSTopicPublisher>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 6: HTTP Reply — 201 Created                          -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 201 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>201</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns0:Order"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 7: HTTP Reply — 400 Bad Request                      -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 400 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>400</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 8: HTTP Reply — 404 Customer Not Found               -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 404 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>404</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Transitions                                                    -->
+    <!-- =========================================================== -->
+    <pd:transition>
+        <pd:from>HTTP Receive</pd:from>
+        <pd:to>Verify Customer</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Verify Customer</pd:from>
+        <pd:to>Validate Order Items</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Verify-Customer/resultSet/row[1]/customer_id != "" and $Verify-Customer/resultSet/row[1]/status = "ACTIVE"</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Verify Customer</pd:from>
+        <pd:to>Send 404 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Order Items</pd:from>
+        <pd:to>Insert Order</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Validate-Order-Items/isValid = "true"</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Order Items</pd:from>
+        <pd:to>Send 400 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Insert Order</pd:from>
+        <pd:to>Publish Order Event</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Publish Order Event</pd:from>
+        <pd:to>Send 201 Response</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+
+</pd:ProcessDefinition>

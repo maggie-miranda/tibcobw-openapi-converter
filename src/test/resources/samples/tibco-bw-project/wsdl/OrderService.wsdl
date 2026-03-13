@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.com/services/order"
+                  xmlns:ord="http://example.com/order/types"
+                  xmlns:common="http://example.com/common/types"
+                  targetNamespace="http://example.com/services/order"
+                  name="OrderService">
+
+    <!-- =========================================================== -->
+    <!-- Inline type imports                                           -->
+    <!-- =========================================================== -->
+
+    <wsdl:types>
+        <xs:schema>
+            <xs:import namespace="http://example.com/common/types"
+                       schemaLocation="../schemas/CommonTypes.xsd"/>
+            <xs:import namespace="http://example.com/order/types"
+                       schemaLocation="../schemas/OrderTypes.xsd"/>
+        </xs:schema>
+    </wsdl:types>
+
+    <!-- =========================================================== -->
+    <!-- Messages                                                      -->
+    <!-- =========================================================== -->
+
+    <!-- GET /orders/{orderId} -->
+    <wsdl:message name="GetOrderRequest">
+        <wsdl:part name="orderId" type="xs:string"/>
+    </wsdl:message>
+    <wsdl:message name="GetOrderResponse">
+        <wsdl:part name="order" element="ord:Order"/>
+    </wsdl:message>
+
+    <!-- GET /orders -->
+    <wsdl:message name="ListOrdersRequest">
+        <wsdl:part name="customerId"    type="xs:string"/>
+        <wsdl:part name="status"        type="xs:string"/>
+        <wsdl:part name="fromDate"      type="xs:string"/>
+        <wsdl:part name="toDate"        type="xs:string"/>
+        <wsdl:part name="page"          type="xs:int"/>
+        <wsdl:part name="pageSize"      type="xs:int"/>
+        <wsdl:part name="sortBy"        type="xs:string"/>
+        <wsdl:part name="sortDirection" type="xs:string"/>
+    </wsdl:message>
+    <wsdl:message name="ListOrdersResponse">
+        <wsdl:part name="orderList" element="ord:OrderListResponse"/>
+    </wsdl:message>
+
+    <!-- POST /orders -->
+    <wsdl:message name="CreateOrderRequest">
+        <wsdl:part name="createRequest" element="ord:CreateOrderRequest"/>
+    </wsdl:message>
+    <wsdl:message name="CreateOrderResponse">
+        <wsdl:part name="order" element="ord:Order"/>
+    </wsdl:message>
+
+    <!-- PATCH /orders/{orderId}/status -->
+    <wsdl:message name="UpdateOrderStatusRequest">
+        <wsdl:part name="orderId"       type="xs:string"/>
+        <wsdl:part name="statusRequest" element="ord:UpdateOrderStatusRequest"/>
+    </wsdl:message>
+    <wsdl:message name="UpdateOrderStatusResponse">
+        <wsdl:part name="order" element="ord:Order"/>
+    </wsdl:message>
+
+    <!-- DELETE /orders/{orderId} -->
+    <wsdl:message name="CancelOrderRequest">
+        <wsdl:part name="orderId" type="xs:string"/>
+        <wsdl:part name="reason"  type="xs:string"/>
+    </wsdl:message>
+    <wsdl:message name="CancelOrderResponse">
+        <wsdl:part name="order" element="ord:Order"/>
+    </wsdl:message>
+
+    <!-- Shared fault message -->
+    <wsdl:message name="ServiceFault">
+        <wsdl:part name="fault" element="common:ErrorResponse"/>
+    </wsdl:message>
+
+    <!-- =========================================================== -->
+    <!-- Port type (interface)                                         -->
+    <!-- =========================================================== -->
+
+    <wsdl:portType name="OrderServicePortType">
+
+        <wsdl:operation name="getOrder">
+            <wsdl:documentation>Retrieve a single order by ID.</wsdl:documentation>
+            <wsdl:input  message="tns:GetOrderRequest"/>
+            <wsdl:output message="tns:GetOrderResponse"/>
+            <wsdl:fault  name="notFound"    message="tns:ServiceFault"/>
+            <wsdl:fault  name="serverError" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="listOrders">
+            <wsdl:documentation>List orders with optional filtering by customer, status, and date range.</wsdl:documentation>
+            <wsdl:input  message="tns:ListOrdersRequest"/>
+            <wsdl:output message="tns:ListOrdersResponse"/>
+            <wsdl:fault  name="badRequest"  message="tns:ServiceFault"/>
+            <wsdl:fault  name="serverError" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="createOrder">
+            <wsdl:documentation>Place a new order for a customer.</wsdl:documentation>
+            <wsdl:input  message="tns:CreateOrderRequest"/>
+            <wsdl:output message="tns:CreateOrderResponse"/>
+            <wsdl:fault  name="badRequest"  message="tns:ServiceFault"/>
+            <wsdl:fault  name="notFound"    message="tns:ServiceFault"/>
+            <wsdl:fault  name="serverError" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateOrderStatus">
+            <wsdl:documentation>Transition an order to a new status (e.g. CONFIRMED → SHIPPED).</wsdl:documentation>
+            <wsdl:input  message="tns:UpdateOrderStatusRequest"/>
+            <wsdl:output message="tns:UpdateOrderStatusResponse"/>
+            <wsdl:fault  name="notFound"    message="tns:ServiceFault"/>
+            <wsdl:fault  name="badRequest"  message="tns:ServiceFault"/>
+            <wsdl:fault  name="serverError" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="cancelOrder">
+            <wsdl:documentation>Cancel an order that has not yet shipped.</wsdl:documentation>
+            <wsdl:input  message="tns:CancelOrderRequest"/>
+            <wsdl:output message="tns:CancelOrderResponse"/>
+            <wsdl:fault  name="notFound"    message="tns:ServiceFault"/>
+            <wsdl:fault  name="conflict"    message="tns:ServiceFault"/>
+            <wsdl:fault  name="serverError" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+    </wsdl:portType>
+
+    <!-- =========================================================== -->
+    <!-- SOAP binding                                                   -->
+    <!-- =========================================================== -->
+
+    <wsdl:binding name="OrderServiceSoapBinding"
+                  type="tns:OrderServicePortType">
+        <soap:binding style="document"
+                      transport="http://schemas.xmlsoap.org/soap/http"/>
+
+        <wsdl:operation name="getOrder">
+            <soap:operation soapAction="http://example.com/services/order/getOrder"/>
+            <wsdl:input>  <soap:body use="literal"/> </wsdl:input>
+            <wsdl:output> <soap:body use="literal"/> </wsdl:output>
+            <wsdl:fault name="notFound">    <soap:fault name="notFound"    use="literal"/> </wsdl:fault>
+            <wsdl:fault name="serverError"> <soap:fault name="serverError" use="literal"/> </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="listOrders">
+            <soap:operation soapAction="http://example.com/services/order/listOrders"/>
+            <wsdl:input>  <soap:body use="literal"/> </wsdl:input>
+            <wsdl:output> <soap:body use="literal"/> </wsdl:output>
+            <wsdl:fault name="badRequest">  <soap:fault name="badRequest"  use="literal"/> </wsdl:fault>
+            <wsdl:fault name="serverError"> <soap:fault name="serverError" use="literal"/> </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="createOrder">
+            <soap:operation soapAction="http://example.com/services/order/createOrder"/>
+            <wsdl:input>  <soap:body use="literal"/> </wsdl:input>
+            <wsdl:output> <soap:body use="literal"/> </wsdl:output>
+            <wsdl:fault name="badRequest">  <soap:fault name="badRequest"  use="literal"/> </wsdl:fault>
+            <wsdl:fault name="notFound">    <soap:fault name="notFound"    use="literal"/> </wsdl:fault>
+            <wsdl:fault name="serverError"> <soap:fault name="serverError" use="literal"/> </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateOrderStatus">
+            <soap:operation soapAction="http://example.com/services/order/updateOrderStatus"/>
+            <wsdl:input>  <soap:body use="literal"/> </wsdl:input>
+            <wsdl:output> <soap:body use="literal"/> </wsdl:output>
+            <wsdl:fault name="notFound">    <soap:fault name="notFound"    use="literal"/> </wsdl:fault>
+            <wsdl:fault name="badRequest">  <soap:fault name="badRequest"  use="literal"/> </wsdl:fault>
+            <wsdl:fault name="serverError"> <soap:fault name="serverError" use="literal"/> </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="cancelOrder">
+            <soap:operation soapAction="http://example.com/services/order/cancelOrder"/>
+            <wsdl:input>  <soap:body use="literal"/> </wsdl:input>
+            <wsdl:output> <soap:body use="literal"/> </wsdl:output>
+            <wsdl:fault name="notFound">    <soap:fault name="notFound"    use="literal"/> </wsdl:fault>
+            <wsdl:fault name="conflict">    <soap:fault name="conflict"    use="literal"/> </wsdl:fault>
+            <wsdl:fault name="serverError"> <soap:fault name="serverError" use="literal"/> </wsdl:fault>
+        </wsdl:operation>
+
+    </wsdl:binding>
+
+    <!-- =========================================================== -->
+    <!-- Service endpoint                                              -->
+    <!-- =========================================================== -->
+
+    <wsdl:service name="OrderService">
+        <wsdl:port name="OrderServicePort"
+                   binding="tns:OrderServiceSoapBinding">
+            <soap:address location="http://localhost:8080/api/v1/orders"/>
+        </wsdl:port>
+    </wsdl:service>
+
+</wsdl:definitions>

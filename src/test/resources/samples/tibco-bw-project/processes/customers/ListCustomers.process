@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    TIBCO BusinessWorks 5.x Process Definition
+    Operation : GET /customers
+    Query params: status, tier, page, pageSize, sortBy, sortDirection
+    Returns   : CustomerListResponse (200), ErrorResponse (400, 500)
+-->
+<pd:ProcessDefinition
+        xmlns:pd="http://xmlns.tibco.com/bw/process/2003"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:ns0="http://example.com/customer/types"
+        xmlns:ns1="http://example.com/common/types">
+
+    <pd:name>processes/customers/ListCustomers</pd:name>
+    <pd:startName>HTTP Receive</pd:startName>
+    <pd:returnBindings/>
+
+    <!-- =========================================================== -->
+    <!-- Activity 1: HTTP Event Source                                  -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>HTTP Receive</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPEventSource</pd:type>
+        <pd:inputBindings/>
+        <config>
+            <HttpEventSource>
+                <resourceMethod>GET</resourceMethod>
+                <resourcePath>/customers</resourcePath>
+                <outputStyle>Message</outputStyle>
+                <requestSchemaType>None</requestSchemaType>
+                <responseSchemaType>Schema</responseSchemaType>
+                <service>CustomerService</service>
+                <operationName>listCustomers</operationName>
+            </HttpEventSource>
+        </config>
+        <!-- Query parameters exposed by this endpoint -->
+        <pd:inputSchema>
+            <xsd:element name="EventSourceInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="QueryParameters">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="status"        type="xsd:string"  minOccurs="0"/>
+                                    <xsd:element name="tier"          type="xsd:string"  minOccurs="0"/>
+                                    <xsd:element name="page"          type="xsd:int"     minOccurs="0"/>
+                                    <xsd:element name="pageSize"      type="xsd:int"     minOccurs="0"/>
+                                    <xsd:element name="sortBy"        type="xsd:string"  minOccurs="0"/>
+                                    <xsd:element name="sortDirection" type="xsd:string"  minOccurs="0"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                        <xsd:element name="Headers">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="Authorization" type="xsd:string" minOccurs="0"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:inputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 2: Validate query parameters                          -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Validate Parameters</pd:name>
+        <pd:type>com.tibco.pe.core.CallProcessActivity</pd:type>
+        <config>
+            <processName>processes/common/ValidatePagination</processName>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 3: Query customers                                    -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Query Customers</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCQueryActivity</pd:type>
+        <config>
+            <JDBCQuery>
+                <statement>SELECT * FROM customers WHERE (:status IS NULL OR status = :status) AND (:tier IS NULL OR tier = :tier) ORDER BY :sortBy LIMIT :pageSize OFFSET ((:page - 1) * :pageSize)</statement>
+            </JDBCQuery>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 4: HTTP Reply — 200 OK                               -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 200 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>200</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns0:CustomerListResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 5: HTTP Reply — 400 Bad Request                      -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 400 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>400</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Transitions                                                    -->
+    <!-- =========================================================== -->
+    <pd:transition>
+        <pd:from>HTTP Receive</pd:from>
+        <pd:to>Validate Parameters</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Parameters</pd:from>
+        <pd:to>Query Customers</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Validate-Parameters/isValid = "true"</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Validate Parameters</pd:from>
+        <pd:to>Send 400 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Query Customers</pd:from>
+        <pd:to>Send 200 Response</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+
+</pd:ProcessDefinition>

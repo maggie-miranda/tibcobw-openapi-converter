@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    TIBCO BusinessWorks 5.x Process Definition
+    Operation : PUT /customers/{customerId}
+    Body      : UpdateCustomerRequest
+    Returns   : Customer (200), ErrorResponse (400, 404, 500)
+-->
+<pd:ProcessDefinition
+        xmlns:pd="http://xmlns.tibco.com/bw/process/2003"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+        xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+        xmlns:ns0="http://example.com/customer/types"
+        xmlns:ns1="http://example.com/common/types">
+
+    <pd:name>processes/customers/UpdateCustomer</pd:name>
+    <pd:startName>HTTP Receive</pd:startName>
+    <pd:returnBindings/>
+
+    <!-- =========================================================== -->
+    <!-- Activity 1: HTTP Event Source                                  -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>HTTP Receive</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPEventSource</pd:type>
+        <pd:inputBindings/>
+        <config>
+            <HttpEventSource>
+                <resourceMethod>PUT</resourceMethod>
+                <resourcePath>/customers/{customerId}</resourcePath>
+                <outputStyle>Message</outputStyle>
+                <requestSchemaType>Schema</requestSchemaType>
+                <responseSchemaType>Schema</responseSchemaType>
+                <service>CustomerService</service>
+                <operationName>updateCustomer</operationName>
+            </HttpEventSource>
+        </config>
+        <pd:inputSchema>
+            <xsd:element name="EventSourceInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element name="Parameters">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="customerId" type="xsd:string"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                        <xsd:element name="Headers">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element name="Authorization" type="xsd:string" minOccurs="0"/>
+                                    <xsd:element name="Content-Type"  type="xsd:string" minOccurs="0"/>
+                                    <xsd:element name="If-Match"      type="xsd:string" minOccurs="0"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                        <xsd:element name="Body">
+                            <xsd:complexType>
+                                <xsd:sequence>
+                                    <xsd:element ref="ns0:UpdateCustomerRequest"/>
+                                </xsd:sequence>
+                            </xsd:complexType>
+                        </xsd:element>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:inputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 2: Check customer exists                              -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Check Customer Exists</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCQueryActivity</pd:type>
+        <config>
+            <JDBCQuery>
+                <statement>SELECT customer_id FROM customers WHERE customer_id = ?</statement>
+            </JDBCQuery>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 3: Update customer record                             -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Update Customer</pd:name>
+        <pd:type>com.tibco.plugin.jdbc.JDBCUpdateActivity</pd:type>
+        <config>
+            <JDBCUpdate>
+                <statement>UPDATE customers SET first_name = COALESCE(?, first_name), last_name = COALESCE(?, last_name), updated_at = NOW() WHERE customer_id = ?</statement>
+            </JDBCUpdate>
+        </config>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 4: HTTP Reply — 200 OK                               -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 200 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>200</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns0:Customer"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Activity 5: HTTP Reply — 404 Not Found                        -->
+    <!-- =========================================================== -->
+    <pd:activity>
+        <pd:name>Send 404 Response</pd:name>
+        <pd:type>com.tibco.plugin.http.HTTPResponseActivity</pd:type>
+        <config>
+            <HttpReply>
+                <httpStatusCode>404</httpStatusCode>
+                <contentType>application/json</contentType>
+            </HttpReply>
+        </config>
+        <pd:outputSchema>
+            <xsd:element name="HttpResponseInput">
+                <xsd:complexType>
+                    <xsd:sequence>
+                        <xsd:element ref="ns1:ErrorResponse"/>
+                    </xsd:sequence>
+                </xsd:complexType>
+            </xsd:element>
+        </pd:outputSchema>
+    </pd:activity>
+
+    <!-- =========================================================== -->
+    <!-- Transitions                                                    -->
+    <!-- =========================================================== -->
+    <pd:transition>
+        <pd:from>HTTP Receive</pd:from>
+        <pd:to>Check Customer Exists</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Check Customer Exists</pd:from>
+        <pd:to>Update Customer</pd:to>
+        <pd:conditionType>condition</pd:conditionType>
+        <pd:condition>$Check-Customer-Exists/resultSet/row[1]/customer_id != ""</pd:condition>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Check Customer Exists</pd:from>
+        <pd:to>Send 404 Response</pd:to>
+        <pd:conditionType>otherwise</pd:conditionType>
+    </pd:transition>
+    <pd:transition>
+        <pd:from>Update Customer</pd:from>
+        <pd:to>Send 200 Response</pd:to>
+        <pd:conditionType>always</pd:conditionType>
+    </pd:transition>
+
+</pd:ProcessDefinition>

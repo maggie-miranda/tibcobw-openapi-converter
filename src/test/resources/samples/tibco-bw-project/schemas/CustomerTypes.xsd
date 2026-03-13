@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://example.com/customer/types"
+           xmlns:common="http://example.com/common/types"
+           targetNamespace="http://example.com/customer/types"
+           elementFormDefault="qualified">
+
+    <xs:import namespace="http://example.com/common/types"
+               schemaLocation="CommonTypes.xsd"/>
+
+    <!-- =========================================================== -->
+    <!-- Enumerations                                                  -->
+    <!-- =========================================================== -->
+
+    <xs:simpleType name="CustomerStatus">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="ACTIVE"/>
+            <xs:enumeration value="INACTIVE"/>
+            <xs:enumeration value="SUSPENDED"/>
+            <xs:enumeration value="PENDING_VERIFICATION"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CustomerTier">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="STANDARD"/>
+            <xs:enumeration value="SILVER"/>
+            <xs:enumeration value="GOLD"/>
+            <xs:enumeration value="PLATINUM"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- =========================================================== -->
+    <!-- Nested types                                                  -->
+    <!-- =========================================================== -->
+
+    <xs:complexType name="ContactInfo">
+        <xs:sequence>
+            <xs:element name="email"          type="xs:string"/>
+            <xs:element name="phone"          type="xs:string" minOccurs="0"/>
+            <xs:element name="alternatePhone" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Core customer types                                           -->
+    <!-- =========================================================== -->
+
+    <!-- Reusable base with mutable fields -->
+    <xs:complexType name="CustomerBase">
+        <xs:sequence>
+            <xs:element name="firstName"      type="xs:string"/>
+            <xs:element name="lastName"       type="xs:string"/>
+            <xs:element name="companyName"    type="xs:string"          minOccurs="0"/>
+            <xs:element name="contact"        type="tns:ContactInfo"/>
+            <xs:element name="billingAddress" type="common:Address"/>
+            <xs:element name="shippingAddress" type="common:Address"    minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Full customer record returned by GET / list operations -->
+    <xs:complexType name="Customer">
+        <xs:complexContent>
+            <xs:extension base="tns:CustomerBase">
+                <xs:sequence>
+                    <xs:element name="customerId"  type="common:UUID"/>
+                    <xs:element name="status"      type="tns:CustomerStatus"/>
+                    <xs:element name="tier"        type="tns:CustomerTier"/>
+                    <xs:element name="createdAt"   type="xs:dateTime"/>
+                    <xs:element name="updatedAt"   type="xs:dateTime"/>
+                    <xs:element name="totalOrders" type="xs:int"     default="0"/>
+                    <xs:element name="totalSpend"  type="xs:decimal" default="0.00"/>
+                </xs:sequence>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Request / response payloads                                   -->
+    <!-- =========================================================== -->
+
+    <!-- POST /customers body -->
+    <xs:complexType name="CreateCustomerRequest">
+        <xs:complexContent>
+            <xs:extension base="tns:CustomerBase">
+                <xs:sequence>
+                    <xs:element name="tier" type="tns:CustomerTier" minOccurs="0" default="STANDARD"/>
+                </xs:sequence>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- PUT /customers/{id} body — all fields optional for partial update -->
+    <xs:complexType name="UpdateCustomerRequest">
+        <xs:sequence>
+            <xs:element name="firstName"      type="xs:string"          minOccurs="0"/>
+            <xs:element name="lastName"       type="xs:string"          minOccurs="0"/>
+            <xs:element name="companyName"    type="xs:string"          minOccurs="0"/>
+            <xs:element name="contact"        type="tns:ContactInfo"    minOccurs="0"/>
+            <xs:element name="billingAddress" type="common:Address"     minOccurs="0"/>
+            <xs:element name="shippingAddress" type="common:Address"    minOccurs="0"/>
+            <xs:element name="tier"           type="tns:CustomerTier"   minOccurs="0"/>
+            <xs:element name="status"         type="tns:CustomerStatus" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- GET /customers list response -->
+    <xs:complexType name="CustomerListResponse">
+        <xs:sequence>
+            <xs:element name="customers">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="customer" type="tns:Customer"
+                                    minOccurs="0" maxOccurs="unbounded"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="pagination" type="common:PaginationResponse"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Global element declarations                                   -->
+    <!-- =========================================================== -->
+
+    <xs:element name="Customer"               type="tns:Customer"/>
+    <xs:element name="CreateCustomerRequest"  type="tns:CreateCustomerRequest"/>
+    <xs:element name="UpdateCustomerRequest"  type="tns:UpdateCustomerRequest"/>
+    <xs:element name="CustomerListResponse"   type="tns:CustomerListResponse"/>
+
+</xs:schema>

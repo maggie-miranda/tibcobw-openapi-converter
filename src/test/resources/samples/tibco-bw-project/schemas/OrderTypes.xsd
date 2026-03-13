@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://example.com/order/types"
+           xmlns:common="http://example.com/common/types"
+           targetNamespace="http://example.com/order/types"
+           elementFormDefault="qualified">
+
+    <xs:import namespace="http://example.com/common/types"
+               schemaLocation="CommonTypes.xsd"/>
+
+    <!-- =========================================================== -->
+    <!-- Enumerations                                                  -->
+    <!-- =========================================================== -->
+
+    <xs:simpleType name="OrderStatus">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="DRAFT"/>
+            <xs:enumeration value="PENDING"/>
+            <xs:enumeration value="CONFIRMED"/>
+            <xs:enumeration value="PROCESSING"/>
+            <xs:enumeration value="SHIPPED"/>
+            <xs:enumeration value="DELIVERED"/>
+            <xs:enumeration value="CANCELLED"/>
+            <xs:enumeration value="REFUNDED"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="PaymentMethod">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="CREDIT_CARD"/>
+            <xs:enumeration value="DEBIT_CARD"/>
+            <xs:enumeration value="BANK_TRANSFER"/>
+            <xs:enumeration value="PAYPAL"/>
+            <xs:enumeration value="NET_30"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- =========================================================== -->
+    <!-- Order item (line in an order)                                 -->
+    <!-- =========================================================== -->
+
+    <xs:complexType name="OrderItem">
+        <xs:sequence>
+            <xs:element name="orderItemId"  type="common:UUID"  minOccurs="0"/>
+            <xs:element name="productId"    type="common:UUID"/>
+            <xs:element name="productName"  type="xs:string"/>
+            <xs:element name="sku"          type="xs:string"/>
+            <xs:element name="quantity"     type="xs:int"/>
+            <xs:element name="unitPrice"    type="xs:decimal"/>
+            <xs:element name="totalPrice"   type="xs:decimal"   minOccurs="0"/>
+            <xs:element name="discount"     type="xs:decimal"   minOccurs="0" default="0.00"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Full order record                                             -->
+    <!-- =========================================================== -->
+
+    <xs:complexType name="Order">
+        <xs:sequence>
+            <xs:element name="orderId"       type="common:UUID"/>
+            <xs:element name="orderNumber"   type="xs:string"/>
+            <xs:element name="customerId"    type="common:UUID"/>
+            <xs:element name="status"        type="tns:OrderStatus"/>
+            <xs:element name="items">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="item" type="tns:OrderItem"
+                                    maxOccurs="unbounded"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="subtotal"               type="xs:decimal"/>
+            <xs:element name="taxAmount"              type="xs:decimal"/>
+            <xs:element name="shippingAmount"         type="xs:decimal"/>
+            <xs:element name="discountAmount"         type="xs:decimal" default="0.00"/>
+            <xs:element name="totalAmount"            type="xs:decimal"/>
+            <xs:element name="currency"               type="xs:string"  default="USD"/>
+            <xs:element name="paymentMethod"          type="tns:PaymentMethod"/>
+            <xs:element name="shippingAddress"        type="common:Address"/>
+            <xs:element name="notes"                  type="xs:string"  minOccurs="0"/>
+            <xs:element name="createdAt"              type="xs:dateTime"/>
+            <xs:element name="updatedAt"              type="xs:dateTime"/>
+            <xs:element name="estimatedDeliveryDate"  type="xs:date"    minOccurs="0"/>
+            <xs:element name="trackingNumber"         type="xs:string"  minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Request / response payloads                                   -->
+    <!-- =========================================================== -->
+
+    <!-- POST /orders body -->
+    <xs:complexType name="CreateOrderRequest">
+        <xs:sequence>
+            <xs:element name="customerId"     type="common:UUID"/>
+            <xs:element name="items">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="item" type="tns:OrderItem"
+                                    maxOccurs="unbounded"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="paymentMethod"  type="tns:PaymentMethod"/>
+            <xs:element name="shippingAddress" type="common:Address"/>
+            <xs:element name="notes"          type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- PATCH /orders/{id}/status body -->
+    <xs:complexType name="UpdateOrderStatusRequest">
+        <xs:sequence>
+            <xs:element name="status"                type="tns:OrderStatus"/>
+            <xs:element name="reason"                type="xs:string" minOccurs="0"/>
+            <xs:element name="trackingNumber"        type="xs:string" minOccurs="0"/>
+            <xs:element name="estimatedDeliveryDate" type="xs:date"   minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- GET /orders list response -->
+    <xs:complexType name="OrderListResponse">
+        <xs:sequence>
+            <xs:element name="orders">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="order" type="tns:Order"
+                                    minOccurs="0" maxOccurs="unbounded"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="pagination" type="common:PaginationResponse"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- =========================================================== -->
+    <!-- Global element declarations                                   -->
+    <!-- =========================================================== -->
+
+    <xs:element name="Order"                    type="tns:Order"/>
+    <xs:element name="CreateOrderRequest"       type="tns:CreateOrderRequest"/>
+    <xs:element name="UpdateOrderStatusRequest" type="tns:UpdateOrderStatusRequest"/>
+    <xs:element name="OrderListResponse"        type="tns:OrderListResponse"/>
+
+</xs:schema>
